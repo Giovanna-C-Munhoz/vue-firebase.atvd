@@ -1,4 +1,4 @@
-<script setup>
+<script setup> 
 /**
  * HomeView.vue — Tela Inicial
  *
@@ -40,7 +40,7 @@ const userEmail = computed(() => authStore.user?.email || 'Nenhum usuario logado
     <h1><i class="fa-solid fa-house"></i> Inicio</h1>
 
     <!-- Breve descrição das tecnologias usadas no projeto -->
-    <p>Este projeto mostra seus produtos comprados.</p>
+    <p>Adicione os filmes recentes que você assistiu para saber qual seu gênero mais assistido!</p>
 
     <p>
       <strong>Status:</strong>
@@ -60,9 +60,8 @@ const userEmail = computed(() => authStore.user?.email || 'Nenhum usuario logado
       <span class="muted">({{ userEmail }})</span>
     </p>
 
-    
-    <p class="muted">
-      Dica: tente acessar o Dashboard sem logar para ver a guarda em acao.
+-    <p class="muted">
+Caso não tenha uma conta, <router-link to="/login">registre-se</router-link> para começar.
     </p>
 
   </section>

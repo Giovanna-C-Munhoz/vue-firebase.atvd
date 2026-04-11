@@ -1,5 +1,4 @@
 <script setup>
-// App raiz: aqui fica o menu e o router-view
 import { computed } from 'vue'
 import { useAuthStore } from './stores/authStore'
 
@@ -10,14 +9,13 @@ const userEmail = computed(() => authStore.user?.email || 'Deslogado')
 <template>
   <div class="layout">
     <header class="topbar">
-      <h2><i class="fa-solid fa-fire"></i> Vue + Firebase</h2>
-      <span class="muted">Usuario: {{ userEmail }}</span>
+      <h2><i class="fa-sharp-duotone fa-solid fa-bowl-food"></i> CinePipoca</h2>
     </header>
 
     <nav class="menu">
       <router-link to="/"><i class="fa-solid fa-house"></i> Inicio</router-link>
       <router-link to="/login"><i class="fa-solid fa-right-to-bracket"></i> Login</router-link>
-      <router-link to="/dashboard"><i class="fa-solid fa-chart-line"></i> Dashboard</router-link>
+      <router-link to="/dashboard"><i class="fa-solid fa-video"></i> CinePipoca </router-link>
       <router-link to="/profile"><i class="fa-solid fa-circle-user"></i>Perfil</router-link>
     </nav>
 

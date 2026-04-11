@@ -1,280 +1,157 @@
 <script setup>
-/**
- * DashboardView.vue — Área Protegida com CRUD de Despesas
- *
- * Propósito: tela acessível apenas por usuários autenticados,
- * onde é possível cadastrar e visualizar despesas pessoais
- * armazenadas no Firebase Firestore.
- *
- * Conceitos demonstrados neste componente:
- *  - ref(): estado local reativo
- *  - onMounted / onBeforeUnmount: ciclo de vida do componente
- *  - Firebase Firestore: escrita (addDoc) e leitura em tempo real (onSnapshot)
- *  - query + where: consulta filtrada por usuário
- *  - Isolamento de dados por userId
- */
-
-// ---------------------------------------------------------------------------
-// IMPORTAÇÕES DO VUE
-// ---------------------------------------------------------------------------
-
-// ref()           → cria variável reativa; quando .value muda, o DOM atualiza
-// onMounted       → hook executado após o componente aparecer na tela
-        //chatgpt:
-              /*onMounted(() => {
-                  carregarUsuarios()
-              })  */
-        // onBeforeUnmount → hook executado antes do componente ser removido da tela
-        /*
-        let intervalo
-
-        onMounted(() => {
-          intervalo = setInterval(() => {
-            console.log("rodando...")
-          }, 1000)
-        })
-
-        onBeforeUnmount(() => {
-          clearInterval(intervalo)
-        })
-        */
-import { ref, onMounted, onBeforeUnmount } from 'vue'
-
-
-// ---------------------------------------------------------------------------
-// IMPORTAÇÕES DO FIRESTORE
-// ---------------------------------------------------------------------------
-
-// collection  → aponta para uma coleção do banco (ex: "financas")
-// addDoc      → insere um novo documento na coleção (CREATE)
-// onSnapshot  → escuta mudanças em tempo real (READ reativo)..observa a coleção ou consulta
-// query       → monta uma consulta no banco
-// where       → adiciona um filtro à consulta (ex: userId == ...)
-import { collection, addDoc, onSnapshot, query, where } from 'firebase/firestore'
-
-
-// ---------------------------------------------------------------------------
-// CONFIGURAÇÃO DO FIREBASE
-// ---------------------------------------------------------------------------
-
-// auth → serviço de autenticação; auth.currentUser traz o usuário logado
-// db   → instância do Firestore (banco de dados)
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
+import { collection, onSnapshot, query, where } from 'firebase/firestore'
 import { auth, db } from '../firebase/config'
+import MovieForm from '../components/MovieForm.vue'
+import MovieList from '../components/MovieList.vue'
 
-
-// ---------------------------------------------------------------------------
-// ESTADO DO COMPONENTE (variáveis reativas)
-// ---------------------------------------------------------------------------
-
-const descricao = ref('')   // Texto digitado no campo "descrição"
-const detalhes  = ref('')
-const valor     = ref('')   // Número digitado no campo "valor"
-const despesas  = ref([])   // Array com os registros vindos do Firestore
-const aviso     = ref('')   // Mensagem de validação exibida ao usuário
-
-// Guarda a função de cancelamento retornada pelo onSnapshot.
-
+const filmes = ref([])
+const carregando = ref(true)
 let unsubscribe = null
 
-
-// ---------------------------------------------------------------------------
-// FUNÇÃO: salvarDespesa — operação CREATE do CRUD
-// ---------------------------------------------------------------------------
-//
-// Valida os campos e grava um novo documento no Firestore.
-// Cada documento inclui o userId para isolar dados por usuário.
-//
-const salvarDespesa = async () => {
-
-  aviso.value = '' // Limpa aviso anterior antes de qualquer coisa
-
-  // Validação: ambos os campos precisam estar preenchidos.
-  // "return" interrompe a função se a condição for verdadeira.
-  if (!descricao.value || !valor.value) {
-    aviso.value = 'Preencha descricao e valor.'
-    return
-  }
-
-  // addDoc grava um novo documento na coleção "financas".
-  // await pausa a função até o Firebase confirmar a gravação.
-  await addDoc(collection(db, 'financas'), {
-    descricao: descricao.value,
-    detalhes: detalhes.value,
-    valor: Number(valor.value),  // Converte string → número antes de salvar
-
-    // userId vincula o registro ao usuário logado.
-    // Sem isso, todos os usuários veriam as despesas uns dos outros.
-    userId: auth.currentUser.uid
-  })
-
-  // Limpa os campos após salvar com sucesso
-  descricao.value = ''
-  detalhes.value = ''
-  valor.value = ''
-}
-
-
-// ---------------------------------------------------------------------------
-// FUNÇÃO: ouvirDespesas — operação READ em tempo real
-// ---------------------------------------------------------------------------
-//
-// Cria uma escuta ativa no Firestore.
-// Sempre que um documento da consulta for criado, editado ou removido,
-// o array "despesas" é atualizado automaticamente — sem precisar recarregar.
-//
-const ouvirDespesas = () => {
-
-  // Criamos uma consulta (query) no Firestore.
-  // Ela busca documentos na coleção "financas".
-  // O filtro where garante que só retornem documentos
-  // cujo campo userId seja igual ao ID do usuário logado.
-  // Assim cada usuário vê apenas suas próprias despesas.
+const ouvirFilmes = () => {
   const q = query(
-    collection(db, 'financas'),
+    collection(db, 'filmes'),
     where('userId', '==', auth.currentUser.uid)
   )
-
-  // onSnapshot cria um "listener" (ouvinte) em tempo real para essa consulta.
-  // Sempre que algo mudar no banco (adicionar, editar ou excluir documento),
-  // essa função será executada novamente.
-  //
-  // O callback também roda imediatamente na primeira vez,
-  // trazendo os dados iniciais da coleção.
-  //
-  // onSnapshot retorna uma função que serve para cancelar essa escuta.
-  // Guardamos essa função na variável "unsubscribe"
-  // para poder parar o listener quando o componente sair da tela.
   unsubscribe = onSnapshot(q, (snapshot) => {
-
-    // snapshot.docs contém todos os documentos retornados pela consulta.
-    // Cada item desse array representa um documento da coleção.
-    //
-    // Usamos map() para percorrer cada documento e transformá-lo
-    // em um objeto JavaScript simples que será usado na interface.
-    despesas.value = snapshot.docs.map((doc) => ({
-
-      // doc.id é o identificador único gerado pelo Firestore
-      // (geralmente usado como :key em listas no Vue)
-      id: doc.id,
-
-      // doc.data() retorna todos os campos armazenados no documento
-      // como descricao, valor e userId.
-      // O operador ... espalha esses campos dentro do objeto.
-      ...doc.data()
-
-    }))
+    filmes.value = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }))
+    carregando.value = false
+    renderChart()
   })
 }
 
-
-
-// ---------------------------------------------------------------------------
-// CICLO DE VIDA
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// CICLO DE VIDA DO COMPONENTE
-// ---------------------------------------------------------------------------
-
-// onMounted é executado automaticamente quando o componente
-// é carregado e aparece na tela.
-//
-// Esse é o momento ideal para iniciar processos que dependem
-// da interface já estar ativa, como buscar dados ou iniciar
-// listeners no banco de dados.
 onMounted(() => {
-
-  // Verifica se existe um usuário autenticado no sistema.
-  // auth.currentUser vem do Firebase Authentication.
   if (auth.currentUser) {
-
-    // Inicia a escuta em tempo real das despesas do usuário.
-    // A função ouvirDespesas usa onSnapshot do Firestore
-    // para receber atualizações automáticas do banco.
-    ouvirDespesas()
+    ouvirFilmes()
   }
+  setTimeout(renderChart, 500)
 })
-
-
-// onBeforeUnmount é executado imediatamente antes
-// do componente ser removido da tela.
-//
-// Isso acontece por exemplo quando:
-// - o usuário muda de página
-// - troca de rota
-// - fecha um modal
 onBeforeUnmount(() => {
-
-  // Se existir um listener ativo no Firestore,
-  // chamamos a função unsubscribe para cancelá-lo.
-  //
-  // Isso é muito importante para evitar "memory leak",
-  // pois sem cancelar a escuta o Firestore continuaria
-  // enviando atualizações mesmo depois da tela desaparecer.
   if (unsubscribe) unsubscribe()
-
 })
 
+const totalFilmes = computed(() => filmes.value.length)
+const totalMinutos = computed(() => filmes.value.reduce((acc, f) => acc + (Number(f.duracao) || 0), 0))
+const totalHoras = computed(() => (totalMinutos.value / 60).toFixed(1))
 
+const generoMaisAssistido = computed(() => {
+  if (!filmes.value.length) return '-'
+  const contagem = {}
+  filmes.value.forEach(f => {
+    if (!f.genero) return
+    contagem[f.genero] = (contagem[f.genero] || 0) + 1
+  })
+  let max = 0, genero = '-'
+  for (const g in contagem) {
+    if (contagem[g] > max) {
+      max = contagem[g]
+      genero = g
+    }
+  }
+  return genero
+})
+
+const chartLabels = computed(() => {
+  const set = new Set(filmes.value.map(f => f.genero))
+  return Array.from(set)
+})
+const chartData = computed(() => {
+  const counts = {}
+  filmes.value.forEach(f => {
+    if (!f.genero) return
+    counts[f.genero] = (counts[f.genero] || 0) + 1
+  })
+  return chartLabels.value.map(g => counts[g] || 0)
+})
+
+let chartInstance = null
+function renderChart() {
+  if (!window.Chart || !document.getElementById('pieChart')) return
+  if (chartInstance) chartInstance.destroy()
+  chartInstance = new window.Chart(document.getElementById('pieChart'), {
+    type: 'pie',
+    data: {
+      labels: chartLabels.value,
+      datasets: [{
+        data: chartData.value,
+      }]
+    },
+    options: {
+      plugins: {
+        legend: { labels: { color: '#fff' } }
+      }
+    } 
+  })
+}
 </script>
 
-
 <template>
-  <section class="card">
+  <div class="dashboard-flex">
+      <h1><i class="fa-solid fa-film"></i> Adicione seus Filmes</h1>
+      <p class="muted">Aqui você pode gerenciar seus filmes mais assistidos.</p>
 
-    <h1><i class="fa-solid fa-chart-line"></i> Dashboard</h1>
-    <p class="muted">Somente usuarios logados podem acessar esta tela.</p>
+      <div class="metrics-row">
+        <div class="totalfilmes">
+          <span class="metric-label">Total de filmes</span>
+          <span class="metric-value">{{ totalFilmes }}</span>
+        </div>
+        <div class="horas">
+          <span class="metric-label">Total de horas</span>
+          <span class="metric-value">{{ totalHoras }}</span>
+        </div>
+        <div class="genero">
+          <span class="metric-label">Gênero mais assistido</span>
+          <span class="metric-value">{{ generoMaisAssistido }}</span>
+        </div>
+      </div>
 
-    <!-- -----------------------------------------------------------------
-      FORMULÁRIO
-      Três elementos com v-model e @click conectados ao estado e funções.
-    ------------------------------------------------------------------ -->
-    <div class="form-row">
-
-      <!-- v-model="descricao" mantém o campo sincronizado com a ref -->
-      <input v-model="descricao" placeholder="Descricao (ex: Pizza)" />
-      <input v-model="detalhes" placeholder="Detalhes"/>
-
-      <!-- type="number" + step="0.01" permite valores decimais -->
-      <input v-model="valor" type="number" step="0.01" placeholder="Valor" />
-
-      <!-- @click chama salvarDespesa() a cada clique -->
-      <button @click="salvarDespesa">
-        <i class="fa-solid fa-plus"></i> Salvar
-      </button>
-
-    </div>
-
-    <!-- Exibido apenas quando "aviso" tiver conteúdo (v-if) -->
-    <p v-if="aviso" class="error">
-      <i class="fa-solid fa-triangle-exclamation"></i> {{ aviso }}
-    </p>
-
-    <h3>Minhas despesas</h3>
-
-    <!-- -----------------------------------------------------------------
-      LISTA DE DESPESAS
-      v-if / v-else alternam entre lista preenchida e mensagem vazia.
-    ------------------------------------------------------------------ -->
-
-    <!-- v-if: renderiza a lista somente se houver ao menos 1 item -->
-    <ul v-if="despesas.length">
-
-      <!--
-        v-for percorre o array "despesas".
-        :key="item.id" usa o ID do Firestore para identificar cada elemento
-        de forma única — o Vue precisa disso para atualizar o DOM com eficiência.
-      -->
-      <li v-for="item in despesas" :key="item.id">
-          <router-link :to="`/expense/${item.id}`">
-        <strong>{{ item.descricao }}</strong> — {{ item.detalhes }} — R$ {{ item.valor }}
-          </router-link>
-      </li>
-
-    </ul>
-
-    <!-- v-else: exibido quando despesas.length === 0 -->
-    <p v-else class="muted">Ainda nao ha despesas cadastradas.</p>
-
+    <section class="dashboard-card dashboard-form">
+      <MovieForm />
+    </section>
+  </div>
+  <section class="dashboard-card">
+    <MovieList />
   </section>
 </template>
+
+<style scoped>
+.dashboard-flex {
+  display: flex;
+  gap: 2rem;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin: 2rem auto 0 auto;
+  max-width: 1200px;
+}
+
+.totalfilmes, .horas, .genero {
+  background: #000000;
+  border-radius: 100px;
+  padding: 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 120px;
+}
+.metric-label {
+  color: #ffcc00;
+  font-size: 1rem;
+  margin-bottom: 0.5rem;
+}
+.metric-value {
+  color: #424242;
+  font-size: 2.2rem;
+  font-weight: bold;
+}
+
+
+@media (max-width: 700px) {
+  .metrics-row {
+    flex-direction: column;
+    gap: 1rem;
+  }
+ 
+}
+</style>

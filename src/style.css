@@ -1,7 +1,7 @@
 :root {
   font-family: Arial, Helvetica, sans-serif;
-  color: #222;
-  background-color: #f6f7fb;
+  color: #ffffff;
+  background-color: #1a1a1a;
 }
 
 * {
@@ -33,45 +33,44 @@ a {
   justify-content: space-between;
 }
 
-.menu {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
 
 .menu a,
-.menu .linklike {
-  color: #2d4cf1;
+.menu {
+  color: #f12d2d;
   font-weight: 600;
 }
 
-.menu .linklike {
-  background: none;
-  border: none;
+.menu {
   padding: 0;
   cursor: pointer;
+  flex-wrap: wrap;
+  gap: 30px;
+  display: flex;
+justify-content: center;
+align-items: center;
+margin: 0;
 }
 
 .card {
-  background: #fff;
+  background: #000000;
   border-radius: 10px;
-  padding: 16px 35px;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+  padding: 16px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
 .muted {
-  color: #666;
+  color: #b6b6b6;
 }
 
-.field {
+.emailsenha {
   display: grid;
   gap: 6px;
   margin-bottom: 12px;
 }
 
-.field input {
+.emailsenha input {
   padding: 10px;
-  border: 1px solid #d9deef;
+  border: 1px solid #1a1a1a;
   border-radius: 6px;
 }
 
@@ -82,8 +81,8 @@ a {
 }
 
 button {
-  background: #2d4cf1;
-  color: #fff;
+  background: #f12d2d;
+  color: #1a1a1a;
   border: 0;
   padding: 8px 12px;
   border-radius: 15px;
@@ -92,8 +91,8 @@ button {
 }
 
 button.secondary {
-  background: #e6e9f5;
-  color: #222;
+  background: #1a1a1a;
+  color: #ffffff;
 }
 
 .form-row {
@@ -105,11 +104,11 @@ button.secondary {
 
 .form-row input {
   padding: 8px 10px;
-  border: 1px solid #d9deef;
+  border: 1px solid #1a1a1a;
   border-radius: 6px;
 }
 
 .error {
-  color: #b00020;
+  color: #ff002f;
   margin-top: 8px;
 }
